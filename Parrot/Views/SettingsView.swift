@@ -76,6 +76,9 @@ struct SettingsView: View {
         transcriptionLanguage == "auto" || LanguageRouter.parakeetLanguages.contains(transcriptionLanguage)
     }
     @AppStorage("echoCancellationEnabled") private var echoCancellation = true
+    @AppStorage(ScreenRecorder.enabledKey) private var screenRecording = false
+    @AppStorage(ScreenRecorder.scopeKey) private var screenScope = ScreenRecorder.Scope.callApp.rawValue
+    @State private var screenPermission = ScreenRecorder.hasPermission
     @AppStorage(TranscriptionBackend.defaultsKey) private var transcriptionBackend = TranscriptionBackend.local.rawValue
     @AppStorage("polishAfterCall") private var polishAfterCall = false
     @AppStorage(TranscriptPolisher.onDeviceKey) private var polishOnDevice = false
@@ -295,6 +298,42 @@ struct SettingsView: View {
 
     private var recordingPage: some View {
         SettingsPage {
+            SettingsCard(title: "Screen Recording",
+                         blurb: "Parrot Screen records the screen with each call, as video only, kept on this Mac beside the audio. It is never sent to any AI.") {
+                SettingsToggleRow(
+                    title: "Record the screen during calls",
+                    detail: "Needs Screen Recording permission. Plays back in step with the audio on the meeting page, and is cleaned up with the audio.",
+                    first: true,
+                    isOn: $screenRecording
+                )
+                if screenRecording {
+                    SettingsRow {
+                        Picker("Record", selection: $screenScope) {
+                            Text("Only the call app's windows (Zoom, Teams, the browser with Meet)")
+                                .tag(ScreenRecorder.Scope.callApp.rawValue)
+                            Text("The whole screen")
+                                .tag(ScreenRecorder.Scope.display.rawValue)
+                        }
+                        .pickerStyle(.radioGroup)
+                    }
+                    if !screenPermission {
+                        SettingsRow(tint: Theme.Colors.alertFill) {
+                            HStack {
+                                Hint("Screen Recording isn't allowed yet. Until it is, calls record audio only.")
+                                Spacer()
+                                Button("Allow…") {
+                                    screenPermission = ScreenRecorder.requestPermission()
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            .onChange(of: screenRecording) { _, on in
+                if on, !ScreenRecorder.hasPermission { screenPermission = ScreenRecorder.requestPermission() }
+            }
+            .onAppear { screenPermission = ScreenRecorder.hasPermission }
+
             SettingsCard(title: "Echo Cancellation") {
                 SettingsToggleRow(
                     title: "Cancel speaker echo from the mic",
@@ -306,7 +345,7 @@ struct SettingsView: View {
 
             SettingsCard(title: "Input") {
                 SettingsRow(first: true) {
-                    Hint("System audio comes straight from macOS (audio only, never the screen); the microphone uses your default input device.")
+                    Hint("System audio comes straight from macOS; the microphone uses your default input device. The screen is recorded only when Screen Recording above is on.")
                 }
             }
 

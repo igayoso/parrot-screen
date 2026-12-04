@@ -90,6 +90,12 @@ struct MeetingDetailView: View {
                meeting.systemAudioPath.nilIfEmpty != nil {
                 audioPlayerBar
                 Divider()
+                // Parrot Screen: the call's screen, following the player bar.
+                if let video = meeting.screenVideoPath?.nilIfEmpty {
+                    ScreenVideoPanel(url: URL(fileURLWithPath: video), offset: meeting.screenVideoOffset ?? 0,
+                                     time: playbackTime, isPlaying: isPlaying, rate: playbackSpeed)
+                    Divider()
+                }
             }
 
             // Above the tabs on purpose: the app opens meetings on the Report

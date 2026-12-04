@@ -90,6 +90,7 @@ enum ProfileTest {
         testCloudGate()
         testRedactor()
         testRetention()
+        testScreenRecorder()
         testPrivacyLedgerAndConsent()
         testLiveLabelStability()
         testAskRoute()

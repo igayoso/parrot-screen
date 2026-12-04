@@ -1,3 +1,9 @@
+> **Parrot Screen** is a personal fork of [Parrot](https://github.com/turantekin/Parrot) that adds
+> **screen recording** to calls (Settings > Recording > Screen Recording, off by default). It is a
+> separate app (`com.lt3.parrotscreen`, `ParrotScreen.app`) with its own data, settings and Keychain,
+> and it never self-updates, so it runs beside a normal Parrot install. Build with `make`
+> (→ `dist/ParrotScreen.app`) or `make install`. Keep in step with upstream: `git fetch upstream && git merge upstream/master`.
+
 <a href="https://openparrot.app"><img src=".github/readme/banner.png" alt="Parrot: Help during the call. Not after it. A meeting recorder for your Mac with a live AI assistant." width="100%"></a>
 
 <p align="center">

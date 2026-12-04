@@ -24,6 +24,10 @@ final class Meeting {
     var duration: TimeInterval
     var systemAudioPath: String
     var micAudioPath: String?
+    /// Parrot Screen: the call's screen recording (video only, .mov), when on.
+    var screenVideoPath: String?
+    /// Seconds into the audio where the video's first frame lands.
+    var screenVideoOffset: Double?
     var status: MeetingStatus
     var errorMessage: String?
     /// AI-generated post-call report; set shortly after recording stops.

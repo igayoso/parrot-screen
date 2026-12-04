@@ -14,7 +14,7 @@ Use the Makefile, not Xcode. Xcode's explicit-modules build races on
 WhisperKit's transitive deps; `swift build` is the reliable path.
 
 ```
-make          # build + assemble dist/Parrot.app
+make          # build + assemble dist/ParrotScreen.app (Parrot Screen fork)
 make run      # build, assemble, launch
 make test     # headless logic harness (300+ checks) via --profile-test
 make clean

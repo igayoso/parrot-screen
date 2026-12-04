@@ -10,6 +10,7 @@ import IOKit.ps
 @Observable
 final class RecordingManager {
     let audioCaptureManager = AudioCaptureManager()
+    let screenRecorder = ScreenRecorder()
     let transcriptionEngine = TranscriptionEngine()
     let diarizationEngine = DiarizationEngine()
     /// Live-labels sweep (experimental, "liveSpeakerLabels" default): the
@@ -422,6 +423,21 @@ final class RecordingManager {
         meeting.systemAudioPath = audioCaptureManager.systemAudioURL?.path ?? ""
         meeting.micAudioPath = audioCaptureManager.micAudioURL?.path
 
+        // Parrot Screen: the screen alongside the audio, when turned on. A
+        // failure (no permission) leaves an audio-only recording, as before.
+        if UserDefaults.standard.bool(forKey: ScreenRecorder.enabledKey) {
+            let scope = ScreenRecorder.Scope(rawValue: UserDefaults.standard.string(forKey: ScreenRecorder.scopeKey) ?? "") ?? .callApp
+            let callApps = CallDetector.relevantApps(MicActivity.snapshot(isRecording: true) ?? [], ignored: [])
+            let timestamp = ISO8601DateFormatter().string(from: .now).replacingOccurrences(of: ":", with: "-")
+            do {
+                try await screenRecorder.start(origin: audioCaptureManager.captureOrigin, callApps: callApps, scope: scope,
+                                               in: AudioCaptureManager.storageDirectory(), timestamp: timestamp)
+                meeting.screenVideoPath = screenRecorder.outputURL?.path
+            } catch {
+                NSLog("Parrot Screen: screen recording unavailable, audio only — \(error.localizedDescription)")
+            }
+        }
+
         // Wire audio to transcription, tagged by stream (mic = Me, system = Them)
         audioCaptureManager.onAudioBuffer = { [weak self] buffer, source in
             self?.transcriptionEngine.appendAudio(buffer, source: source)
@@ -552,6 +568,11 @@ final class RecordingManager {
         // diarization task can read them.
         callAnalysisEngine.stop()
         await audioCaptureManager.stopCapture()
+        if let meeting = currentMeeting, meeting.screenVideoPath != nil {
+            let url = await screenRecorder.stop()
+            meeting.screenVideoPath = url?.path
+            meeting.screenVideoOffset = url == nil ? nil : screenRecorder.startOffset
+        }
 
         // Drain the transcription backlog so the call's final words land before
         // the transcript is assembled for the summary/coaching reports.
@@ -748,7 +769,8 @@ final class RecordingManager {
         // Retention deletes without the UI asking: let it drop the selection
         // first, or the detail view would read a deleted model and crash.
         NotificationCenter.default.post(name: .parrotMeetingWillDelete, object: meeting.id)
-        for path in [meeting.systemAudioPath.nilIfEmpty, meeting.micAudioPath?.nilIfEmpty].compactMap({ $0 }) {
+        for path in [meeting.systemAudioPath.nilIfEmpty, meeting.micAudioPath?.nilIfEmpty,
+                     meeting.screenVideoPath?.nilIfEmpty].compactMap({ $0 }) {
             try? FileManager.default.removeItem(atPath: path)
         }
         if currentMeeting?.id == meeting.id { currentMeeting = nil }
