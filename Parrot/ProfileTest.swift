@@ -4555,7 +4555,7 @@ enum ProfileTest {
               && URL(string: "parrotscreen://meeting/nope").flatMap(ParrotLink.parse) == nil
               && URL(string: "parrotscreen://settings/\(id.uuidString)").flatMap(ParrotLink.parse) == nil
               && URL(string: "parrotscreen://meeting/\(id.uuidString)?t=-5").flatMap(ParrotLink.parse).map { $0.time == nil } == true)
-        check("mcp: instructions ask for open-in-Parrot links", MCPServer.instructions.contains("https://openparrot.app/open#m="))
+        check("mcp: instructions ask for open-in-Parrot links", MCPServer.instructions.contains("parrotscreen://meeting/"))
         check("ai apps: paste steps say Terminal, not a chat", AIApps.pasteSteps(.codex).first?.contains("Terminal app, not a chat") == true
               && AIApps.pasteSteps(.codex).last?.contains("ChatGPT") == true && AIApps.pasteSteps(.claudeCode).last?.contains("Claude Code") == true)
         check("mcp: instructions name the jobs and the prompts", MCPServer.instructions.contains("list_commitments")
