@@ -18,6 +18,12 @@ final class RecordingManager {
     private var liveSweepTask: Task<Void, Never>?
     /// Parrot Screen: waits for a camera to turn on before recording the screen.
     @ObservationIgnored private var screenWatch: Task<Void, Never>?
+    /// Parrot Screen: what the live screen's Record screen button shows.
+    private(set) var screenState: ScreenState = .off
+    /// Why the last start failed (no permission…), for the button's tooltip.
+    private(set) var screenError: String?
+    /// Busy starting, pausing or resuming: the button waits.
+    private(set) var screenBusy = false
     private var liveAnchors: [String: [Float]] = [:]
     /// Live voiceprint matches (label → remembered name), display-only —
     /// bubbles show "Gürkan?" while the stored label stays Speaker N until
@@ -546,18 +552,22 @@ final class RecordingManager {
     private func beginScreenRecording(for meeting: Meeting) async {
         screenWatch?.cancel()
         screenWatch = nil
+        screenState = .off
+        screenError = nil
         guard UserDefaults.standard.bool(forKey: ScreenRecorder.enabledKey) else { return }
         let when = ScreenRecorder.When(rawValue: UserDefaults.standard.string(forKey: ScreenRecorder.whenKey) ?? "") ?? .camera
+        if when == .manual { return }
         if when == .always || CameraActivity.anyCameraInUse() {
             await startScreenRecording(for: meeting, lateStart: false)
             return
         }
+        screenState = .waitingForCamera
         NSLog("Parrot Screen: camera off (\(CameraActivity.cameraCount()) camera(s) seen), screen recording waits for it")
         screenWatch = Task { @MainActor [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(ScreenRecorder.cameraPollSeconds))
                 guard let self, !Task.isCancelled, self.isRecording, !self.isStopping,
-                      self.currentMeeting?.id == meeting.id else { return }
+                      self.currentMeeting?.id == meeting.id, self.screenState == .waitingForCamera else { return }
                 if CameraActivity.anyCameraInUse() {
                     NSLog("Parrot Screen: camera on, starting the screen recording")
                     await self.startScreenRecording(for: meeting, lateStart: true)
@@ -578,16 +588,51 @@ final class RecordingManager {
             try await screenRecorder.start(origin: audioCaptureManager.captureOrigin, callApps: callApps, scope: scope,
                                            in: AudioCaptureManager.storageDirectory(), timestamp: timestamp)
             meeting.screenVideoPath = screenRecorder.outputURL?.path
+            screenState = .recording
+            screenError = nil
             NSLog("Parrot Screen: recording \(screenRecorder.capturedDescription)")
         } catch {
+            screenState = .off
+            screenError = error.localizedDescription
             NSLog("Parrot Screen: screen recording unavailable, audio only — \(error.localizedDescription)")
         }
         // The call ended while the recorder was starting: finish it here.
         if lateStart, !isRecording || isStopping, screenRecorder.isRunning {
-            let url = await screenRecorder.stop()
-            meeting.screenVideoPath = url?.path
-            meeting.screenVideoOffset = url == nil ? nil : screenRecorder.startOffset
+            await finishScreenRecording(into: meeting)
         }
+    }
+
+    /// The Record screen button (live screen, menu bar): start now, pause, or
+    /// resume. Once pressed, the camera rule stops acting for this call.
+    func toggleScreenRecording() async {
+        guard isRecording, !isStopping, !screenBusy, let meeting = currentMeeting else { return }
+        screenBusy = true
+        defer { screenBusy = false }
+        screenWatch?.cancel()
+        screenWatch = nil
+        switch screenState {
+        case .off, .waitingForCamera:
+            await startScreenRecording(for: meeting, lateStart: true)
+        case .recording:
+            await screenRecorder.pause()
+            screenState = .paused
+        case .paused:
+            do {
+                try await screenRecorder.resume()
+                screenState = .recording
+                screenError = nil
+            } catch {
+                screenError = error.localizedDescription
+            }
+        }
+    }
+
+    private func finishScreenRecording(into meeting: Meeting) async {
+        let url = await screenRecorder.stop()
+        meeting.screenVideoPath = url?.path
+        meeting.screenVideoOffset = url == nil ? nil : screenRecorder.startOffset
+        meeting.screenPauseRanges = url == nil || screenRecorder.pauseRanges.isEmpty ? nil : screenRecorder.pauseRanges
+        screenState = .off
     }
 
     func stopRecording() async {
@@ -614,10 +659,9 @@ final class RecordingManager {
         callAnalysisEngine.stop()
         await audioCaptureManager.stopCapture()
         if let meeting = currentMeeting, screenRecorder.isRunning {
-            let url = await screenRecorder.stop()
-            meeting.screenVideoPath = url?.path
-            meeting.screenVideoOffset = url == nil ? nil : screenRecorder.startOffset
+            await finishScreenRecording(into: meeting)
         }
+        screenState = .off
 
         // Drain the transcription backlog so the call's final words land before
         // the transcript is assembled for the summary/coaching reports.
@@ -1590,4 +1634,13 @@ enum RecordingError: LocalizedError {
         case .speakersNotDetected: "Speaker detection didn't work this time. Try again."
         }
     }
+}
+
+/// Parrot Screen: the screen recording during a call.
+enum ScreenState: Equatable {
+    case off
+    /// "Only when my camera is on" and the camera isn't yet.
+    case waitingForCamera
+    case recording
+    case paused
 }

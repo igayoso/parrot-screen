@@ -1173,13 +1173,14 @@ enum ProfileTest {
         check("report body omits diagnostics when declined",
               !BugReport.body(text: "x", includeDiagnostics: false,
                               includeScreenshot: false).contains("macOS"))
-        // Diagnostics are a fixed two lines: anything else means something new
-        // (and possibly identifying) started riding along.
-        check("diagnostics stay two lines", BugReport.diagnostics().count == 2)
+        // Diagnostics are a fixed three lines (Parrot Screen added the screen
+        // recording settings, nothing identifying): anything else means
+        // something new (and possibly identifying) started riding along.
+        check("diagnostics stay three lines", BugReport.diagnostics().count == 3)
 
         let url = BugReport.issueURL(kind: .idea, title: "Tabs & spaces #1", body: "one\ntwo")
         check("issue url targets the repo's new-issue form",
-              url?.absoluteString.hasPrefix("https://github.com/turantekin/Parrot/issues/new?") == true)
+              url?.absoluteString.hasPrefix("https://github.com/igayoso/parrot-screen/issues/new?") == true)
         check("issue url labels an idea as enhancement",
               url?.absoluteString.contains("labels=enhancement") == true)
         check("issue url labels a bug as bug",

@@ -94,7 +94,7 @@ struct MeetingDetailView: View {
                 if let video = meeting.screenVideoPath?.nilIfEmpty {
                     ScreenVideoPanel(url: URL(fileURLWithPath: video), offset: meeting.screenVideoOffset ?? 0,
                                      time: playbackTime, isPlaying: isPlaying, rate: playbackSpeed,
-                                     title: meeting.title)
+                                     title: meeting.title, pauses: meeting.screenPauseRanges)
                         .layoutPriority(1)
                     Divider()
                 }
@@ -392,7 +392,7 @@ struct MeetingDetailView: View {
                             Text("What left this Mac")
                                 .font(Theme.Typography.sectionLabel)
                             ForEach(lines, id: \.self) { Text("• \($0)").font(Theme.Typography.secondary) }
-                            Text("Audio stays on your Mac unless a cloud transcription engine was used.")
+                            Text("Audio stays on your Mac unless a cloud transcription engine was used. Screen recordings never leave it.")
                                 .font(Theme.Typography.caption)
                                 .foregroundStyle(Theme.Colors.ink3)
                         }

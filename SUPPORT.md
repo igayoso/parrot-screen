@@ -1,5 +1,7 @@
 # Getting help with Parrot
 
+> **Parrot Screen (this fork):** problems with screen recording, the Record screen button, video playback or video export go to [this repo's issues](https://github.com/igayoso/parrot-screen/issues), not upstream Parrot's. The in-app bug report button already sends them here.
+
 1. **Read the guide.** [Parrot Help](https://turantekin.github.io/Parrot/help/)
    covers every feature and has a
    [Troubleshooting](https://turantekin.github.io/Parrot/help/troubleshooting.html)

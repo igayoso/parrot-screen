@@ -51,7 +51,8 @@ extension Notification.Name {
 /// and the detail toolbar. Exports write to Downloads and reveal in Finder.
 @MainActor
 enum MeetingActions {
-    nonisolated static let repoURL = "https://github.com/turantekin/Parrot"
+    /// Parrot Screen: the fork, so bug reports and issues land here, not upstream.
+    nonisolated static let repoURL = "https://github.com/igayoso/parrot-screen"
     /// The landing page: a scrolling demo, the honest privacy list, and the download.
     nonisolated static let websiteURL = "https://openparrot.app"
     nonisolated static let xURL = "https://x.com/OpenParrotHQ"
@@ -333,6 +334,11 @@ struct MeetingContextMenu: ViewModifier {
 
                 Button("Show Audio File in Finder") { MeetingActions.revealAudio(meeting) }
                     .disabled(!MeetingActions.audioFileExists(meeting))
+                if ScreenVideoExport.hasVideo(meeting), let video = meeting.screenVideoPath {
+                    Button("Show Screen Recording in Finder") {
+                        NSWorkspace.shared.selectFile(video, inFileViewerRootedAtPath: (video as NSString).deletingLastPathComponent)
+                    }
+                }
 
                 Divider()
 

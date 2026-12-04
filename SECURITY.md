@@ -1,5 +1,7 @@
 # Security Policy
 
+> **Parrot Screen (this fork)** also records the screen when you turn it on. Anything that lets a screen recording leave the machine without you exporting it, or starts capturing without the setting or the Record screen button, is a security issue here: report it privately through [this repo's security advisories](https://github.com/igayoso/parrot-screen/security/advisories/new). Note this fork has updates turned off, so the update notes below don't apply to it.
+
 Parrot records microphone and system audio, so security reports get top priority here.
 
 ## Reporting

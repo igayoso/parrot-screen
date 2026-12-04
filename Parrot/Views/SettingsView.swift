@@ -245,7 +245,7 @@ struct SettingsView: View {
                 SettingsRow(first: true) {
                     HStack(spacing: 12) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("Audio files")
+                            Text("Recordings (audio and screen)")
                                 .font(Theme.Typography.body)
                             Text(path)
                                 .font(Theme.Typography.secondary)
@@ -303,7 +303,7 @@ struct SettingsView: View {
                          blurb: "Parrot Screen records the screen with each call, as video only, kept on this Mac beside the audio. It is never sent to any AI.") {
                 SettingsToggleRow(
                     title: "Record the screen during calls",
-                    detail: "Needs Screen Recording permission. Plays back in step with the audio on the meeting page, and is cleaned up with the audio.",
+                    detail: "Needs Screen Recording permission. During a call, Record screen starts, pauses or resumes it at any time. Plays back in step with the audio, and is cleaned up with the audio.",
                     first: true,
                     isOn: $screenRecording
                 )
@@ -314,6 +314,8 @@ struct SettingsView: View {
                                 .tag(ScreenRecorder.When.camera.rawValue)
                             Text("Every call")
                                 .tag(ScreenRecorder.When.always.rawValue)
+                            Text("Only when I press Record screen")
+                                .tag(ScreenRecorder.When.manual.rawValue)
                         }
                         .pickerStyle(.radioGroup)
                     }
@@ -700,7 +702,7 @@ struct SettingsView: View {
     private func providerConfig(for kind: CopilotProviderKind) -> some View {
         switch kind {
         case .claude:
-            SettingsLabeledRow(title: "Claude", detail: "Best quality. Needs a key. Transcript text is sent, audio never.") {
+            SettingsLabeledRow(title: "Claude", detail: "Best quality. Needs a key. Transcript text is sent, never audio or the screen.") {
                 Button("Open API Keys") { section = .apiKeys }
             }
             SettingsRow {
@@ -787,7 +789,7 @@ struct SettingsView: View {
 
     private var apiKeysPage: some View {
         SettingsPage {
-            SettingsCard(title: "Claude", blurb: "Powers the Assistant. Only transcript text is sent; audio never leaves your Mac.") {
+            SettingsCard(title: "Claude", blurb: "Powers the Assistant. Only transcript text is sent; audio and screen recordings never leave your Mac.") {
                 SettingsRow(first: true) {
                     ProviderKeyField(
                         label: "Claude API key",

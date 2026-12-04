@@ -17,6 +17,8 @@ struct ScreenVideoPanel: View {
     let rate: Float
     /// The meeting's title, for the pop-out window.
     var title = "Screen"
+    /// Paused stretches, audio-time [start, end] pairs.
+    var pauses: [Double]? = nil
 
     @State private var driver = VideoDriver()
     @State private var expanded = true
@@ -62,6 +64,13 @@ struct ScreenVideoPanel: View {
                             Text("Screen recording starts at \(Int(offset)) s")
                                 .font(.appCaption)
                                 .foregroundStyle(Theme.Colors.ink3)
+                        } else if ScreenRecorder.isPaused(at: time, ranges: pauses) {
+                            Text("Screen paused")
+                                .font(.appCaption)
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 4)
+                                .background(Theme.Colors.panel.opacity(0.85))
+                                .clipShape(RoundedRectangle(cornerRadius: Theme.Metrics.radius))
                         }
                     }
             }

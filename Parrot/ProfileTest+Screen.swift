@@ -31,6 +31,13 @@ extension ProfileTest {
         check("screen: 'meet' inside a word isn't a call", R.bestWindow([("Meetup events", 2_000_000), ("Docs", 2_100_000)]) == 1)
         check("screen: no call title, the biggest window", R.bestWindow([("A", 100), ("B", 300), ("C", 200)]) == 1)
         check("screen: no windows, nothing", R.bestWindow([]) == nil)
+        check("screen: inside a pause", R.isPaused(at: 15, ranges: [10, 20]))
+        check("screen: before, between and after pauses", !R.isPaused(at: 5, ranges: [10, 20, 30, 40])
+              && !R.isPaused(at: 25, ranges: [10, 20, 30, 40]) && !R.isPaused(at: 45, ranges: [10, 20, 30, 40]))
+        check("screen: a pause's end is playing again", !R.isPaused(at: 20, ranges: [10, 20]))
+        check("screen: an open pause runs to the end", R.isPaused(at: 999, ranges: [10, 20, 30]))
+        check("screen: no pauses", !R.isPaused(at: 1, ranges: nil) && !R.isPaused(at: 1, ranges: []))
+        check("screen: the button-only choice exists", R.When(rawValue: "manual") == .manual)
         check("screen: camera is the default trigger",
               R.When(rawValue: "") == nil && R.When.camera.rawValue == "camera")
         check("screen: scope defaults to the call app",
