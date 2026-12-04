@@ -44,6 +44,11 @@ struct ScreenVideoPanel: View {
                                 .foregroundStyle(Theme.Colors.ink3)
                         }
                     }
+                // TEMP debug: what the player is doing (remove once playback works).
+                Text(driver.status(audioTime: time, offset: offset, isPlaying: isPlaying))
+                    .font(Theme.Typography.mono(10))
+                    .foregroundStyle(Theme.Colors.ink3)
+                    .textSelection(.enabled)
             }
         }
         .padding(.horizontal, Theme.Metrics.pad)
@@ -109,6 +114,7 @@ final class VideoDriver {
     }
 
     func update(target rawTarget: Double, playing: Bool, rate: Float, force: Bool) {
+        updates += 1
         let target = max(0, rawTarget)
         if seeking {
             pending = (target, playing, rate)
@@ -128,6 +134,7 @@ final class VideoDriver {
         Self.log.log("seek to \(target, privacy: .public) playing \(playing, privacy: .public)")
         seeking = true
         lastSeek = Date()
+        lastEvent = String(format: "seek→%.1f", target)
         player.pause()
         let tolerance = playing ? CMTime(seconds: 0.1, preferredTimescale: 600) : .zero
         player.seek(to: CMTime(seconds: target, preferredTimescale: 600),
@@ -139,6 +146,7 @@ final class VideoDriver {
 
     private func seekLanded(target: Double, playing: Bool, rate: Float) {
         seeking = false
+        lastEvent = String(format: "landed %.1f", target)
         guard let next = pending else {
             apply(playing: playing, rate: rate)
             return
@@ -153,7 +161,24 @@ final class VideoDriver {
         }
     }
 
+    private(set) var lastEvent = "none"
+    private var updates = 0
+
+    func status(audioTime: TimeInterval, offset: TimeInterval, isPlaying: Bool) -> String {
+        let item = player.currentItem
+        let itemStatus = ["unknown", "ready", "failed"][min(2, item?.status.rawValue ?? 0)]
+        let control = ["paused", "waiting", "playing"][min(2, player.timeControlStatus.rawValue)]
+        let waiting = player.reasonForWaitingToPlay?.rawValue ?? "-"
+        return String(format: "audio %.1f playing=%@ | video %.1f/%.1f item=%@ ctl=%@ rate=%.1f wait=%@ seeking=%@ pending=%@ upd=%d | %@%@",
+                      audioTime, isPlaying ? "y" : "n",
+                      player.currentTime().seconds, item?.duration.seconds ?? -1,
+                      itemStatus, control, player.rate, waiting,
+                      seeking ? "y" : "n", pending == nil ? "n" : "y", updates, lastEvent,
+                      item?.error.map { " ERR " + $0.localizedDescription } ?? "")
+    }
+
     private func apply(playing: Bool, rate: Float) {
+        lastEvent = "apply(\(playing ? "play" : "pause") x\(rate))"
         Self.log.log("apply playing \(playing, privacy: .public) rate \(rate, privacy: .public) player rate \(self.player.rate, privacy: .public) control \(self.player.timeControlStatus.rawValue, privacy: .public) at \(self.player.currentTime().seconds, privacy: .public)")
         if playing, rate > 0 {
             if player.rate != rate { player.playImmediately(atRate: rate) }
