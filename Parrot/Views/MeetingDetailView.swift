@@ -93,7 +93,9 @@ struct MeetingDetailView: View {
                 // Parrot Screen: the call's screen, following the player bar.
                 if let video = meeting.screenVideoPath?.nilIfEmpty {
                     ScreenVideoPanel(url: URL(fileURLWithPath: video), offset: meeting.screenVideoOffset ?? 0,
-                                     time: playbackTime, isPlaying: isPlaying, rate: playbackSpeed)
+                                     time: playbackTime, isPlaying: isPlaying, rate: playbackSpeed,
+                                     title: meeting.title)
+                        .layoutPriority(1)
                     Divider()
                 }
             }

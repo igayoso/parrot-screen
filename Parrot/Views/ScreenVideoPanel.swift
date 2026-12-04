@@ -1,4 +1,5 @@
 import SwiftUI
+import AppKit
 import AVKit
 import os
 
@@ -14,29 +15,45 @@ struct ScreenVideoPanel: View {
     let time: TimeInterval
     let isPlaying: Bool
     let rate: Float
+    /// The meeting's title, for the pop-out window.
+    var title = "Screen"
 
     @State private var driver = VideoDriver()
     @State private var expanded = true
 
     /// Tall enough to read a shared slide; the tabs below still get room.
     static let maxHeight: CGFloat = 460
+    /// Never squeezed below this by the tabs (a small window gave it ~130 pt).
+    static let minHeight: CGFloat = 240
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Button {
-                expanded.toggle()
-            } label: {
-                Label(expanded ? "Hide screen" : "Show screen",
-                      systemImage: expanded ? "chevron.down" : "chevron.right")
-                    .font(.appCaption)
-                    .foregroundStyle(Theme.Colors.ink2)
+            HStack {
+                Button {
+                    expanded.toggle()
+                } label: {
+                    Label(expanded ? "Hide screen" : "Show screen",
+                          systemImage: expanded ? "chevron.down" : "chevron.right")
+                        .font(.appCaption)
+                        .foregroundStyle(Theme.Colors.ink2)
+                }
+                .buttonStyle(.plain)
+                Spacer()
+                Button {
+                    ScreenVideoWindow.shared.show(player: driver.player, aspect: driver.aspect, title: title)
+                } label: {
+                    Label("Pop out", systemImage: "arrow.up.left.and.arrow.down.right")
+                        .font(.appCaption)
+                        .foregroundStyle(Theme.Colors.ink2)
+                }
+                .buttonStyle(.plain)
+                .help("Open the screen recording in its own window, in step with the audio")
             }
-            .buttonStyle(.plain)
 
             if expanded {
                 PlayerSurface(player: driver.player)
                     .aspectRatio(driver.aspect, contentMode: .fit)
-                    .frame(maxWidth: .infinity, maxHeight: Self.maxHeight)
+                    .frame(maxWidth: .infinity, minHeight: Self.minHeight, maxHeight: Self.maxHeight)
                     .background(Theme.Colors.chip)
                     .clipShape(RoundedRectangle(cornerRadius: Theme.Metrics.radius))
                     .overlay(alignment: .center) {
@@ -55,7 +72,10 @@ struct ScreenVideoPanel: View {
             driver.load(url)
             driver.update(target: time - offset, playing: isPlaying, rate: rate, force: true)
         }
-        .onDisappear { driver.player.pause() }
+        .onDisappear {
+            driver.player.pause()
+            ScreenVideoWindow.shared.close()
+        }
         .onChange(of: url) { _, newURL in
             driver.load(newURL)
             driver.update(target: time - offset, playing: isPlaying, rate: rate, force: true)
@@ -193,5 +213,40 @@ private struct PlayerSurface: NSViewRepresentable {
 
     func updateNSView(_ view: AVPlayerView, context: Context) {
         if view.player !== player { view.player = player }
+    }
+}
+
+/// The pop-out: the same player in its own resizable window, so the video
+/// can be as big as the screen while the meeting page drives it.
+@MainActor
+final class ScreenVideoWindow {
+    static let shared = ScreenVideoWindow()
+    private var window: NSWindow?
+
+    func show(player: AVPlayer, aspect: CGFloat, title: String) {
+        let window = self.window ?? {
+            let w = NSWindow(contentRect: .zero, styleMask: [.titled, .closable, .resizable, .miniaturizable],
+                             backing: .buffered, defer: false)
+            w.isReleasedWhenClosed = false
+            self.window = w
+            return w
+        }()
+        let view = AVPlayerView()
+        view.controlsStyle = .none
+        view.videoGravity = .resizeAspect
+        view.allowsVideoFrameAnalysis = false
+        view.player = player
+        window.contentView = view
+        window.title = "Screen — \(title)"
+        let ratio = max(aspect, 0.2)
+        let width = min(1280, (NSScreen.main?.visibleFrame.width ?? 1280) * 0.7)
+        window.setContentSize(NSSize(width: width, height: width / ratio))
+        window.contentAspectRatio = NSSize(width: ratio, height: 1)
+        window.center()
+        window.makeKeyAndOrderFront(nil)
+    }
+
+    func close() {
+        window?.close()
     }
 }
