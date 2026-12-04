@@ -14,7 +14,7 @@ struct ScreenVideoPanel: View {
     let isPlaying: Bool
     let rate: Float
 
-    @State private var player = AVPlayer()
+    @State private var driver = VideoDriver()
     @State private var expanded = true
 
     var body: some View {
@@ -30,7 +30,7 @@ struct ScreenVideoPanel: View {
             .buttonStyle(.plain)
 
             if expanded {
-                PlayerSurface(player: player)
+                PlayerSurface(player: driver.player)
                     .aspectRatio(16 / 10, contentMode: .fit)
                     .frame(maxWidth: .infinity, maxHeight: 320)
                     .background(Theme.Colors.chip)
@@ -48,40 +48,108 @@ struct ScreenVideoPanel: View {
         .padding(.horizontal, Theme.Metrics.pad)
         .padding(.vertical, 8)
         .onAppear {
-            player.isMuted = true
-            player.actionAtItemEnd = .pause
-            player.replaceCurrentItem(with: AVPlayerItem(url: url))
-            sync(force: true)
+            driver.load(url)
+            driver.update(target: time - offset, playing: isPlaying, rate: rate, force: true)
         }
-        .onDisappear { player.pause() }
+        .onDisappear { driver.player.pause() }
         .onChange(of: url) { _, newURL in
-            player.replaceCurrentItem(with: AVPlayerItem(url: newURL))
-            sync(force: true)
+            driver.load(newURL)
+            driver.update(target: time - offset, playing: isPlaying, rate: rate, force: true)
         }
-        // Paused: every change is a seek (scrubbing, a clicked line). Playing:
-        // the video runs on its own clock and is pulled back only on drift.
-        .onChange(of: time) { _, _ in sync(force: !isPlaying) }
-        .onChange(of: isPlaying) { _, _ in sync(force: true) }
-        .onChange(of: rate) { _, _ in sync(force: false) }
+        // Paused: every move is a seek (scrubbing, a clicked line). Playing:
+        // the video runs on its own clock, corrected only on real drift.
+        .onChange(of: time) { _, newTime in
+            driver.update(target: newTime - offset, playing: isPlaying, rate: rate, force: !isPlaying)
+        }
+        .onChange(of: isPlaying) { _, playing in
+            driver.update(target: time - offset, playing: playing, rate: rate, force: true)
+        }
+        .onChange(of: rate) { _, newRate in
+            driver.update(target: time - offset, playing: isPlaying, rate: newRate, force: false)
+        }
+    }
+}
+
+/// Keeps an AVPlayer in step with the audio. One seek at a time: while a seek
+/// is in flight the newest wish waits, and playback starts only once the seek
+/// lands. (Re-seeking on every audio tick kept the video parked: each seek
+/// restarts the player, so it never got to play.)
+@MainActor
+final class VideoDriver {
+    let player = AVPlayer()
+    private var seeking = false
+    private var lastSeek = Date.distantPast
+    /// The newest wish that came in while a seek was in flight.
+    private var pending: (target: Double, playing: Bool, rate: Float)?
+
+    /// Drift tolerated while playing before the video is pulled back.
+    static let maxDrift: Double = 1.0
+    /// After a seek, give playback this long before judging drift again.
+    static let settle: TimeInterval = 1.5
+
+    init() {
+        player.isMuted = true
+        player.actionAtItemEnd = .pause
+        player.automaticallyWaitsToMinimizeStalling = false
     }
 
-    private func sync(force: Bool) {
-        let target = max(0, time - offset)
-        let current = player.currentTime().seconds
-        if force || !current.isFinite || abs(current - target) > Self.maxDrift {
-            let tolerance = isPlaying ? CMTime(seconds: 0.1, preferredTimescale: 600) : .zero
-            player.seek(to: CMTime(seconds: target, preferredTimescale: 600),
-                        toleranceBefore: tolerance, toleranceAfter: tolerance)
+    func load(_ url: URL) {
+        player.replaceCurrentItem(with: AVPlayerItem(url: url))
+        seeking = false
+        pending = nil
+        lastSeek = .distantPast
+    }
+
+    func update(target rawTarget: Double, playing: Bool, rate: Float, force: Bool) {
+        let target = max(0, rawTarget)
+        if seeking {
+            pending = (target, playing, rate)
+            return
         }
-        if isPlaying, time >= offset {
-            if player.rate != rate { player.rate = rate }
+        let current = player.currentTime().seconds
+        let drift = current.isFinite ? abs(current - target) : .infinity
+        let settled = Date().timeIntervalSince(lastSeek) > Self.settle
+        if force || (settled && drift > Self.maxDrift) {
+            seek(to: target, playing: playing, rate: rate)
+        } else {
+            apply(playing: playing && rawTarget >= 0, rate: rate)
+        }
+    }
+
+    private func seek(to target: Double, playing: Bool, rate: Float) {
+        seeking = true
+        lastSeek = Date()
+        player.pause()
+        let tolerance = playing ? CMTime(seconds: 0.1, preferredTimescale: 600) : .zero
+        player.seek(to: CMTime(seconds: target, preferredTimescale: 600),
+                    toleranceBefore: tolerance, toleranceAfter: tolerance) { [weak self] _ in
+            Task { @MainActor in self?.seekLanded(target: target, playing: playing, rate: rate) }
+        }
+    }
+
+    private func seekLanded(target: Double, playing: Bool, rate: Float) {
+        seeking = false
+        guard let next = pending else {
+            apply(playing: playing, rate: rate)
+            return
+        }
+        pending = nil
+        // A newer position came in mid-seek. Paused, go to it exactly;
+        // playing, only if it's really elsewhere.
+        if !next.playing || abs(next.target - target) > Self.maxDrift {
+            seek(to: next.target, playing: next.playing, rate: next.rate)
+        } else {
+            apply(playing: next.playing, rate: next.rate)
+        }
+    }
+
+    private func apply(playing: Bool, rate: Float) {
+        if playing, rate > 0 {
+            if player.rate != rate { player.playImmediately(atRate: rate) }
         } else if player.rate != 0 {
             player.pause()
         }
     }
-
-    /// How far the video may wander from the audio before it's pulled back.
-    static let maxDrift: Double = 0.4
 }
 
 /// AVPlayerView without its own controls: the audio bar is the one control.
