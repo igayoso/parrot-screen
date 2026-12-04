@@ -11,12 +11,14 @@ import Foundation
 /// the "#", which browsers never send to a server.
 enum ParrotLink {
 
-    static let scheme = "openparrot"
+    static let scheme = "parrotscreen"
     static let handOff = "https://openparrot.app/open"
 
     /// The web link for AI apps (tool results).
     static func meeting(_ id: UUID, at time: TimeInterval? = nil) -> String {
-        "\(handOff)#m=\(id.uuidString)" + (time.map { "&t=\(Int(max(0, $0)))" } ?? "")
+        // Parrot Screen: the openparrot.app hand-off page would open upstream
+        // Parrot, so AI apps get the app link directly.
+        app(id, at: time)
     }
 
     /// Parrot's own link, which the hand-off page opens.

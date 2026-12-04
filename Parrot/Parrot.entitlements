@@ -23,8 +23,8 @@
 	     the downloader service is not, since we hold network.client above. -->
 	<key>com.apple.security.temporary-exception.mach-lookup.global-name</key>
 	<array>
-		<string>com.uygar.parrot-spks</string>
-		<string>com.uygar.parrot-spki</string>
+		<string>com.lt3.parrotscreen-spks</string>
+		<string>com.lt3.parrotscreen-spki</string>
 	</array>
 </dict>
 </plist>

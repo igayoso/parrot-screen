@@ -14,10 +14,10 @@
 			<key>CFBundleTypeRole</key>
 			<string>Viewer</string>
 			<key>LSHandlerRank</key>
-			<string>Owner</string>
+			<string>Alternate</string>
 			<key>LSItemContentTypes</key>
 			<array>
-				<string>com.uygar.parrot.profile</string>
+				<string>com.lt3.parrotscreen.profile</string>
 			</array>
 		</dict>
 	</array>
@@ -26,7 +26,7 @@
 	<key>CFBundleHelpBookFolder</key>
 	<string>Parrot.help</string>
 	<key>CFBundleHelpBookName</key>
-	<string>com.uygar.parrot.help</string>
+	<string>com.lt3.parrotscreen.help</string>
 	<key>CFBundleIconName</key>
 	<string>AppIcon</string>
 	<key>CFBundleIdentifier</key>
@@ -43,10 +43,10 @@
 	<array>
 		<dict>
 			<key>CFBundleURLName</key>
-			<string>com.uygar.parrot.link</string>
+			<string>com.lt3.parrotscreen.link</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>openparrot</string>
+				<string>parrotscreen</string>
 			</array>
 		</dict>
 	</array>
@@ -63,13 +63,11 @@
 	<key>NSScreenCaptureUsageDescription</key>
 	<string>Parrot captures system audio from your meetings via screen recording. Only audio is used — never screen content.</string>
 	<key>SUAutomaticallyUpdate</key>
-	<true/>
+	<false/>
 	<key>SUEnableAutomaticChecks</key>
-	<true/>
+	<false/>
 	<key>SUEnableInstallerLauncherService</key>
 	<true/>
-	<key>SUFeedURL</key>
-	<string>https://turantekin.github.io/Parrot/appcast.xml</string>
 	<key>SUPublicEDKey</key>
 	<string>5+CifCVb0y0I1NthwWggSCNDRclBd19qGUx5tC2uGU4=</string>
 	<key>SUScheduledCheckInterval</key>
@@ -84,7 +82,7 @@
 			<key>UTTypeDescription</key>
 			<string>Parrot call profile</string>
 			<key>UTTypeIdentifier</key>
-			<string>com.uygar.parrot.profile</string>
+			<string>com.lt3.parrotscreen.profile</string>
 			<key>UTTypeTagSpecification</key>
 			<dict>
 				<key>public.filename-extension</key>

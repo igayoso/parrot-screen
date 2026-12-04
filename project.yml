@@ -34,8 +34,10 @@ targets:
           - "**/.DS_Store"
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.uygar.parrot
+        PRODUCT_BUNDLE_IDENTIFIER: com.lt3.parrotscreen
         PRODUCT_NAME: Parrot
+        # Separate app beside upstream Parrot (own bundle id, data, Keychain).
+        INFOPLIST_KEY_CFBundleDisplayName: Parrot Screen
         MARKETING_VERSION: "1.0.0"
         CURRENT_PROJECT_VERSION: "1"
         INFOPLIST_FILE: Parrot/Info.plist
@@ -88,8 +90,8 @@ targets:
         # replace the app bundle. Without these two names self-updating fails
         # silently. The downloader service isn't needed — we have network.client.
         com.apple.security.temporary-exception.mach-lookup.global-name:
-          - com.uygar.parrot-spks
-          - com.uygar.parrot-spki
+          - com.lt3.parrotscreen-spks
+          - com.lt3.parrotscreen-spki
     info:
       path: Parrot/Info.plist
       properties:
@@ -116,20 +118,20 @@ targets:
         # Help → Parrot Help from 0.16.0 to 0.18.0. assemble-help.sh now fails
         # the build if they are missing.
         CFBundleHelpBookFolder: Parrot.help
-        CFBundleHelpBookName: com.uygar.parrot.help
+        CFBundleHelpBookName: com.lt3.parrotscreen.help
         # Points Finder/Dock at the asset-catalog icon (asset compiler doesn't
         # inject this when the Info.plist is static).
         CFBundleIconName: AppIcon
         # openparrot://meeting/<id>?t=<seconds> opens a meeting at a moment
         # (ParrotLink); AI apps get these links in tool results.
         CFBundleURLTypes:
-          - CFBundleURLName: com.uygar.parrot.link
-            CFBundleURLSchemes: [openparrot]
+          - CFBundleURLName: com.lt3.parrotscreen.link
+            CFBundleURLSchemes: [parrotscreen]
         # .parrotprofile: a portable call profile (JSON, see ProfileFile).
         # Double-click or drop one and Parrot opens its review screen;
         # nothing changes until the user applies it.
         UTExportedTypeDeclarations:
-          - UTTypeIdentifier: com.uygar.parrot.profile
+          - UTTypeIdentifier: com.lt3.parrotscreen.profile
             UTTypeDescription: Parrot call profile
             UTTypeConformsTo: [public.json]
             UTTypeTagSpecification:
@@ -137,8 +139,8 @@ targets:
         CFBundleDocumentTypes:
           - CFBundleTypeName: Parrot call profile
             CFBundleTypeRole: Viewer
-            LSHandlerRank: Owner
-            LSItemContentTypes: [com.uygar.parrot.profile]
+            LSHandlerRank: Alternate
+            LSItemContentTypes: [com.lt3.parrotscreen.profile]
         # Auto-register bundled fonts (Parrot/Fonts/*.otf, flattened into
         # Resources by xcodegen) — the whole UI runs on Inter.
         ATSApplicationFontsPath: "."
@@ -147,9 +149,10 @@ targets:
         # the EdDSA key in the release machine's login Keychain — updates not
         # signed by it are refused, so a hijacked feed still can't ship code.
         # Installer launcher service is required for sandboxed apps.
-        SUFeedURL: "https://turantekin.github.io/Parrot/appcast.xml"
+        # Parrot Screen: no SUFeedURL, so Sparkle never starts. It would pull
+        # upstream Parrot and overwrite this fork.
         SUPublicEDKey: "5+CifCVb0y0I1NthwWggSCNDRclBd19qGUx5tC2uGU4="
         SUEnableInstallerLauncherService: true
-        SUEnableAutomaticChecks: true
-        SUAutomaticallyUpdate: true
+        SUEnableAutomaticChecks: false
+        SUAutomaticallyUpdate: false
         SUScheduledCheckInterval: 86400

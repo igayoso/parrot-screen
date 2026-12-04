@@ -146,7 +146,8 @@ struct CallDetector {
 
     /// System processes that capture input without being a call.
     static let builtInIgnored: [String] = [
-        "com.uygar.parrot",
+        "com.lt3.parrotscreen",
+        "com.uygar.parrot",  // upstream Parrot, when both are installed
         "com.apple.SpeechRecognitionCore",
         "com.apple.speech",
         "com.apple.assistantd",

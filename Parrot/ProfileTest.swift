@@ -3413,7 +3413,7 @@ enum ProfileTest {
         check("WebKit GPU reads as Safari", D.normalizedAppID("com.apple.WebKit.GPU") == "com.apple.Safari")
         check("FaceTime daemon reads as FaceTime", D.normalizedAppID("com.apple.avconferenced") == "com.apple.FaceTime")
         check("plain app unchanged", D.normalizedAppID("us.zoom.xos") == "us.zoom.xos")
-        check("Parrot itself ignored", D.relevantApps(["com.uygar.parrot"], ignored: []).isEmpty)
+        check("Parrot itself ignored", D.relevantApps(["com.lt3.parrotscreen"], ignored: []).isEmpty)
         check("Siri/dictation ignored", D.relevantApps(["com.apple.SpeechRecognitionCore.speechrecognitiond",
                                                         "com.apple.assistantd"], ignored: []).isEmpty)
         check("dictation apps are not calls",

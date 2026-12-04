@@ -40,8 +40,8 @@ final class GlobalHotKey {
     private static var registry: [UInt32: GlobalHotKey] = [:]
     private static var nextID: UInt32 = 1
     private static var handlerInstalled = false
-    /// "PRRT" — our hot-key signature, so we never act on another's event.
-    private static let signature: OSType = 0x5052_5254
+    /// "PRSC" — Parrot Screen's hot-key signature (upstream Parrot uses "PRRT").
+    private static let signature: OSType = 0x5052_5343
 
     init() {
         id = Self.nextID

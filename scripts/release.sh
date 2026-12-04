@@ -67,7 +67,7 @@ printf 'APPL????' > "$APP/Contents/PkgInfo"
 # would normally substitute — substitute them here instead.
 cp Parrot/Info.plist "$PLIST"
 plutil -replace CFBundleExecutable        -string Parrot            "$PLIST"
-plutil -replace CFBundleIdentifier        -string com.uygar.parrot  "$PLIST"
+plutil -replace CFBundleIdentifier        -string com.lt3.parrotscreen  "$PLIST"
 plutil -replace CFBundleName              -string Parrot            "$PLIST"
 plutil -replace CFBundleDevelopmentRegion -string en                "$PLIST"
 plutil -replace CFBundleShortVersionString -string "$VERSION"       "$PLIST"

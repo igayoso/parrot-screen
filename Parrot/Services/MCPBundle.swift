@@ -7,7 +7,7 @@ import Foundation
 /// Cursor its install link, Claude Code and Codex a command to paste.
 enum MCPBundle {
 
-    static let bundleID = "com.uygar.parrot"
+    static let bundleID = "com.lt3.parrotscreen"
     static let claudeBundleID = "com.anthropic.claudefordesktop"
     static let cursorBundleID = "com.todesktop.230313mzl4w4u92"
     /// Codex now ships inside the ChatGPT app, which carries this id.
@@ -47,7 +47,7 @@ enum MCPBundle {
         guard let json = try? JSONSerialization.data(withJSONObject: config, options: [.sortedKeys, .withoutEscapingSlashes]),
               let encoded = json.base64EncodedString().addingPercentEncoding(withAllowedCharacters: .alphanumerics)
         else { return nil }
-        return URL(string: "cursor://anysphere.cursor-deeplink/mcp/install?name=parrot&config=\(encoded)")
+        return URL(string: "cursor://anysphere.cursor-deeplink/mcp/install?name=parrot-screen&config=\(encoded)")
     }
 
     // MARK: The Claude Desktop install file
@@ -74,8 +74,8 @@ enum MCPBundle {
     static func manifest(version: String) -> [String: Any] {
         [
             "manifest_version": "0.3",
-            "name": "parrot",
-            "display_name": "Parrot",
+            "name": "parrot-screen",
+            "display_name": "Parrot Screen",
             "version": version,
             "description": "Your recorded meetings in Claude: search them, catch up, list promises, draft follow-ups. Local and read-only.",
             "long_description": """
