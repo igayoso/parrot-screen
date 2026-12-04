@@ -169,7 +169,7 @@ final class VideoDriver {
         let itemStatus = ["unknown", "ready", "failed"][min(2, item?.status.rawValue ?? 0)]
         let control = ["paused", "waiting", "playing"][min(2, player.timeControlStatus.rawValue)]
         let waiting = player.reasonForWaitingToPlay?.rawValue ?? "-"
-        return String(format: "audio %.1f playing=%@ | video %.1f/%.1f item=%@ ctl=%@ rate=%.1f wait=%@ seeking=%@ pending=%@ upd=%d | %@%@",
+        return String(format: "audio %.1f playing=%@ | video %.1f/%.1f item=%@ ctl=%@ rate=%.1f wait=%@ seeking=%@ pending=%@ upd=%ld | %@%@",
                       audioTime, isPlaying ? "y" : "n",
                       player.currentTime().seconds, item?.duration.seconds ?? -1,
                       itemStatus, control, player.rate, waiting,
