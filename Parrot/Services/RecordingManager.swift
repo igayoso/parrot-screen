@@ -549,7 +549,7 @@ final class RecordingManager {
         guard UserDefaults.standard.bool(forKey: ScreenRecorder.enabledKey) else { return }
         let when = ScreenRecorder.When(rawValue: UserDefaults.standard.string(forKey: ScreenRecorder.whenKey) ?? "") ?? .camera
         if when == .always || CameraActivity.anyCameraInUse() {
-            await startScreenRecording(for: meeting)
+            await startScreenRecording(for: meeting, lateStart: false)
             return
         }
         NSLog("Parrot Screen: camera off (\(CameraActivity.cameraCount()) camera(s) seen), screen recording waits for it")
@@ -560,14 +560,17 @@ final class RecordingManager {
                       self.currentMeeting?.id == meeting.id else { return }
                 if CameraActivity.anyCameraInUse() {
                     NSLog("Parrot Screen: camera on, starting the screen recording")
-                    await self.startScreenRecording(for: meeting)
+                    await self.startScreenRecording(for: meeting, lateStart: true)
                     return
                 }
             }
         }
     }
 
-    private func startScreenRecording(for meeting: Meeting) async {
+    /// `lateStart`: started mid-call by the camera watch. Only then can the
+    /// call have ended while the recorder was starting; at the call's own
+    /// start `isRecording` isn't set yet, so that check must not run there.
+    private func startScreenRecording(for meeting: Meeting, lateStart: Bool) async {
         let scope = ScreenRecorder.Scope(rawValue: UserDefaults.standard.string(forKey: ScreenRecorder.scopeKey) ?? "") ?? .callApp
         let callApps = CallDetector.relevantApps(MicActivity.snapshot(isRecording: true) ?? [], ignored: [])
         let timestamp = ISO8601DateFormatter().string(from: .now).replacingOccurrences(of: ":", with: "-")
@@ -580,7 +583,7 @@ final class RecordingManager {
             NSLog("Parrot Screen: screen recording unavailable, audio only — \(error.localizedDescription)")
         }
         // The call ended while the recorder was starting: finish it here.
-        if !isRecording || isStopping, screenRecorder.isRunning {
+        if lateStart, !isRecording || isStopping, screenRecorder.isRunning {
             let url = await screenRecorder.stop()
             meeting.screenVideoPath = url?.path
             meeting.screenVideoOffset = url == nil ? nil : screenRecorder.startOffset

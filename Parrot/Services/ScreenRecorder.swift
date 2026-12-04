@@ -56,6 +56,7 @@ final class ScreenRecorder: NSObject, SCStreamOutput, SCStreamDelegate {
     private var sessionStarted = false
     private var lastPTS: CMTime = .invalid
     private var droppedFrames = 0
+    private var framesWritten = 0
     /// Every writer touch happens here: frames arrive on it, stop() hops onto it.
     private let queue = DispatchQueue(label: "com.lt3.parrotscreen.screen", qos: .userInitiated)
 
@@ -77,6 +78,7 @@ final class ScreenRecorder: NSObject, SCStreamOutput, SCStreamDelegate {
         sessionStarted = false
         lastPTS = .invalid
         droppedFrames = 0
+        framesWritten = 0
         startOffset = 0
 
         let content: SCShareableContent
@@ -208,7 +210,7 @@ final class ScreenRecorder: NSObject, SCStreamOutput, SCStreamDelegate {
                 }
             }
         }
-        if droppedFrames > 0 { Self.log.log("screen recording dropped \(self.droppedFrames, privacy: .public) frames") }
+        Self.log.log("screen recording stopped: \(self.framesWritten, privacy: .public) frames written, \(self.droppedFrames, privacy: .public) dropped, file \(result == nil ? "discarded" : "saved", privacy: .public)")
         return result
     }
 
@@ -226,6 +228,7 @@ final class ScreenRecorder: NSObject, SCStreamOutput, SCStreamDelegate {
         if input.isReadyForMoreMediaData {
             input.append(sampleBuffer)
             lastPTS = pts
+            framesWritten += 1
         } else {
             droppedFrames += 1
         }
