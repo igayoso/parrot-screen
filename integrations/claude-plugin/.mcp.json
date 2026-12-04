@@ -1,6 +1,6 @@
 {
   "mcpServers": {
-    "parrot": {
+    "parrot-screen": {
       "command": "/bin/sh",
       "args": ["${CLAUDE_PLUGIN_ROOT}/server/launch.sh"]
     }

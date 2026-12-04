@@ -4229,7 +4229,7 @@ enum ProfileTest {
         check("mcp: list filter misses", text(call("tools/call", ["name": "list_meetings", "arguments": ["query": "initech"]])) == "No meetings found.")
         let got = text(call("tools/call", ["name": "get_meeting", "arguments": ["id": a.uuidString]]))
         check("mcp: get_meeting has the summary", got.contains("## Summary\nRenewal went well."))
-        check("mcp: get_meeting links the meeting", got.contains("Open in Parrot: [Acme renewal](https://openparrot.app/open#m=\(a.uuidString))\n"))
+        check("mcp: get_meeting links the meeting", got.contains("Open in Parrot: [Acme renewal](parrotscreen://meeting/\(a.uuidString))\n"))
         check("mcp: transcript only on request", !got.contains("Send the contract"))
         check("mcp: transcript when asked", text(call("tools/call", ["name": "get_meeting",
               "arguments": ["id": a.uuidString, "include_transcript": true]])).contains("[00:30] Jeremy: Send the contract."))
@@ -4239,7 +4239,7 @@ enum ProfileTest {
         func tool(_ name: String, _ args: [String: Any]) -> String { text(call("tools/call", ["name": name, "arguments": args])) }
         let found = tool("search_meetings", ["query": "pricing"])
         check("mcp: search returns what the meaning search found", found.contains("too expensive"))
-        check("mcp: search links each moment", found.contains("at [00:30](https://openparrot.app/open#m=\(a.uuidString)&t=30)"))
+        check("mcp: search links each moment", found.contains("at [00:30](parrotscreen://meeting/\(a.uuidString)?t=30)"))
         check("mcp: search never returns a private meeting's chunk", !found.contains("ninety million"))
         _ = tool("search_meetings", ["query": "kickoff", "person": "sarah"])
         check("mcp: search is narrowed to the person's meetings", searchedIDs == [old])
@@ -4270,18 +4270,18 @@ enum ProfileTest {
         check("mcp: to stops the page", tool("get_transcript", ["id": old.uuidString, "to": "00:01"])
               .components(separatedBy: "\n").filter { $0.hasPrefix("[") } == Array(long.prefix(6).map(MCPServer.lineText)))
         check("mcp: a transcript page says how to link a time", tool("get_transcript", ["id": old.uuidString, "to": "00:01"])
-              .hasSuffix("To cite a line, link its time: [mm:ss](https://openparrot.app/open#m=\(old.uuidString)&t=<seconds>)"))
+              .hasSuffix("To cite a line, link its time: [mm:ss](parrotscreen://meeting/\(old.uuidString)?t=<seconds>)"))
         check("mcp: bad stamp says how", tool("get_transcript", ["id": old.uuidString, "from": "soon"]).hasPrefix("Write from"))
         check("mcp: transcript of a hidden meeting", tool("get_transcript", ["id": hidden.uuidString]) == "No meeting with that id.")
         let firstPage = tool("get_meeting", ["id": old.uuidString, "include_transcript": true])
         check("mcp: get_meeting gives the first page and a pointer", firstPage.contains("line 0\n")
               && !firstPage.contains("line 999") && firstPage.contains("call get_transcript"))
         let mine = tool("list_commitments", ["owner": "me"])
-        check("mcp: my commitments", mine.hasPrefix("- I send the proposal | owner: me | said at [01:00](https://openparrot.app/open#m=\(beta.uuidString)&t=60) by me | [Beta sync](")
+        check("mcp: my commitments", mine.hasPrefix("- I send the proposal | owner: me | said at [01:00](parrotscreen://meeting/\(beta.uuidString)?t=60) by me | [Beta sync](")
               && !mine.contains("budget"))
         check("mcp: a restated promise counts once", mine.components(separatedBy: "\n").count == 1)
         let priyas = tool("list_commitments", ["owner": "priya"])
-        check("mcp: someone else's commitments", priyas.contains("Priya shares the budget sheet | owner: Priya | said at [02:00](https://openparrot.app/open#m=\(beta.uuidString)&t=120) by Priya")
+        check("mcp: someone else's commitments", priyas.contains("Priya shares the budget sheet | owner: Priya | said at [02:00](parrotscreen://meeting/\(beta.uuidString)?t=120) by Priya")
               && !priyas.contains("proposal"))
         check("mcp: others", tool("list_commitments", ["owner": "others"]) == priyas)
         let all = tool("list_commitments", [:])
@@ -4544,17 +4544,17 @@ enum ProfileTest {
         check("ai apps: nor one under an on-device-only call type", !AIApps.mayShare(m))
 
         let id = UUID()
-        check("link: AI apps get a web link, id and time after the #",
-              ParrotLink.meeting(id, at: 754.6) == "https://openparrot.app/open#m=\(id.uuidString)&t=754"
-              && ParrotLink.meeting(id) == "https://openparrot.app/open#m=\(id.uuidString)")
+        check("link: AI apps get the app link (Parrot Screen: no web hand-off)",
+              ParrotLink.meeting(id, at: 754.6) == "parrotscreen://meeting/\(id.uuidString)?t=754"
+              && ParrotLink.meeting(id) == "parrotscreen://meeting/\(id.uuidString)")
         let link = ParrotLink.app(id, at: 754.6)
-        check("link: a moment", link == "openparrot://meeting/\(id.uuidString)?t=754")
+        check("link: a moment", link == "parrotscreen://meeting/\(id.uuidString)?t=754")
         check("link: round trip", URL(string: link).flatMap(ParrotLink.parse).map { $0.id == id && $0.time == 754 } == true)
         check("link: a meeting without a moment", URL(string: ParrotLink.app(id)).flatMap(ParrotLink.parse).map { $0.time == nil } == true)
-        check("link: other schemes and bad ids are ignored", URL(string: "parrot://meeting/\(id.uuidString)").flatMap(ParrotLink.parse) == nil
-              && URL(string: "openparrot://meeting/nope").flatMap(ParrotLink.parse) == nil
-              && URL(string: "openparrot://settings/\(id.uuidString)").flatMap(ParrotLink.parse) == nil
-              && URL(string: "openparrot://meeting/\(id.uuidString)?t=-5").flatMap(ParrotLink.parse).map { $0.time == nil } == true)
+        check("link: other schemes and bad ids are ignored", URL(string: "openparrot://meeting/\(id.uuidString)").flatMap(ParrotLink.parse) == nil
+              && URL(string: "parrotscreen://meeting/nope").flatMap(ParrotLink.parse) == nil
+              && URL(string: "parrotscreen://settings/\(id.uuidString)").flatMap(ParrotLink.parse) == nil
+              && URL(string: "parrotscreen://meeting/\(id.uuidString)?t=-5").flatMap(ParrotLink.parse).map { $0.time == nil } == true)
         check("mcp: instructions ask for open-in-Parrot links", MCPServer.instructions.contains("https://openparrot.app/open#m="))
         check("ai apps: paste steps say Terminal, not a chat", AIApps.pasteSteps(.codex).first?.contains("Terminal app, not a chat") == true
               && AIApps.pasteSteps(.codex).last?.contains("ChatGPT") == true && AIApps.pasteSteps(.claudeCode).last?.contains("Claude Code") == true)
@@ -4567,8 +4567,8 @@ enum ProfileTest {
         let tmp = fm.temporaryDirectory.appendingPathComponent("parrot-bundle-\(UUID().uuidString)")
         defer { try? fm.removeItem(at: tmp) }
         let manifest = MCPBundle.manifest(version: "1.2.3")
-        check("mcpb: name and version", manifest["name"] as? String == "parrot" && manifest["version"] as? String == "1.2.3"
-              && manifest["display_name"] as? String == "Parrot" && manifest["icon"] as? String == "icon.png")
+        check("mcpb: name and version", manifest["name"] as? String == "parrot-screen" && manifest["version"] as? String == "1.2.3"
+              && manifest["display_name"] as? String == "Parrot Screen" && manifest["icon"] as? String == "icon.png")
         check("mcpb: every tool listed", (manifest["tools"] as? [[String: Any]])?.compactMap { $0["name"] as? String }
               == MCPServer.tools.compactMap { $0["name"] as? String })
         let prompts = manifest["prompts"] as? [[String: Any]] ?? []
@@ -4633,7 +4633,7 @@ enum ProfileTest {
         let config = link.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "config" }?.value }
             .flatMap { Data(base64Encoded: $0) }
             .flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
-        check("connect: Cursor link carries the command", link?.absoluteString.hasPrefix("cursor://anysphere.cursor-deeplink/mcp/install?name=parrot&config=") == true
+        check("connect: Cursor link carries the command", link?.absoluteString.hasPrefix("cursor://anysphere.cursor-deeplink/mcp/install?name=parrot-screen&config=") == true
               && config?["command"] as? String == path && config?["args"] as? [String] == ["--mcp"])
     }
 
