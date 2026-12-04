@@ -206,6 +206,14 @@ struct MeetingDetailView: View {
                     Button("Export Report as PDF") { MeetingActions.exportPDF(meeting) }
                         .disabled(!ReportPDF.hasReport(meeting))
                     Button("Export as SRT") { MeetingActions.exportSRT(meeting) }
+                    if ScreenVideoExport.hasVideo(meeting) {
+                        Button("Export Video with Audio") {
+                            runAction {
+                                _ = try await MeetingActions.exportVideo(meeting)
+                                return "Video saved to Downloads."
+                            }
+                        }
+                    }
                     if ExportFolder.resolve() != nil {
                         Button("Save to My Folder") {
                             runAction { _ = try ExportFolder.write(meeting); return "Saved to your folder." }
