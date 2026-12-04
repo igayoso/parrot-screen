@@ -1,5 +1,6 @@
 import SwiftUI
 import AVKit
+import os
 
 /// Parrot Screen: the call's screen recording on the meeting page, driven by
 /// the audio player bar. It has no controls of its own: play, pause, the
@@ -77,6 +78,8 @@ struct ScreenVideoPanel: View {
 @MainActor
 final class VideoDriver {
     let player = AVPlayer()
+    private static let log = Logger(subsystem: "com.lt3.parrotscreen", category: "screen-player")
+    private var statusObservation: NSKeyValueObservation?
     private var seeking = false
     private var lastSeek = Date.distantPast
     /// The newest wish that came in while a seek was in flight.
@@ -94,7 +97,12 @@ final class VideoDriver {
     }
 
     func load(_ url: URL) {
-        player.replaceCurrentItem(with: AVPlayerItem(url: url))
+        let item = AVPlayerItem(url: url)
+        statusObservation = item.observe(\.status) { item, _ in
+            Self.log.log("item status \(item.status.rawValue, privacy: .public) duration \(item.duration.seconds, privacy: .public) error \(item.error?.localizedDescription ?? "none", privacy: .public)")
+        }
+        player.replaceCurrentItem(with: item)
+        Self.log.log("load \(url.lastPathComponent, privacy: .public)")
         seeking = false
         pending = nil
         lastSeek = .distantPast
@@ -117,12 +125,14 @@ final class VideoDriver {
     }
 
     private func seek(to target: Double, playing: Bool, rate: Float) {
+        Self.log.log("seek to \(target, privacy: .public) playing \(playing, privacy: .public)")
         seeking = true
         lastSeek = Date()
         player.pause()
         let tolerance = playing ? CMTime(seconds: 0.1, preferredTimescale: 600) : .zero
         player.seek(to: CMTime(seconds: target, preferredTimescale: 600),
-                    toleranceBefore: tolerance, toleranceAfter: tolerance) { [weak self] _ in
+                    toleranceBefore: tolerance, toleranceAfter: tolerance) { [weak self] finished in
+            Self.log.log("seek landed finished=\(finished, privacy: .public)")
             Task { @MainActor in self?.seekLanded(target: target, playing: playing, rate: rate) }
         }
     }
@@ -144,6 +154,7 @@ final class VideoDriver {
     }
 
     private func apply(playing: Bool, rate: Float) {
+        Self.log.log("apply playing \(playing, privacy: .public) rate \(rate, privacy: .public) player rate \(self.player.rate, privacy: .public) control \(self.player.timeControlStatus.rawValue, privacy: .public) at \(self.player.currentTime().seconds, privacy: .public)")
         if playing, rate > 0 {
             if player.rate != rate { player.playImmediately(atRate: rate) }
         } else if player.rate != 0 {
