@@ -51,7 +51,7 @@ struct PermissionsStep: View {
             Text("Start with permissions")
                 .font(Theme.Typography.title())
 
-            Text("Parrot needs two macOS permissions to hear your calls. Audio only: it never sees your screen, and nothing leaves your Mac.")
+            Text("Parrot Screen needs two macOS permissions to hear your calls. It records your screen only if you turn on Screen Recording in Settings, and nothing leaves your Mac.")
                 .font(Theme.Typography.body)
                 .foregroundStyle(Theme.Colors.ink2)
                 .multilineTextAlignment(.center)
