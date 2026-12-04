@@ -37,8 +37,9 @@ final class ScreenRecorder: NSObject, SCStreamOutput, SCStreamDelegate {
         case display
     }
 
-    /// Enough for slides and shared screens, and small on disk (~0.2–0.5 GB/h).
-    static let framesPerSecond: Int32 = 5
+    /// Smooth enough for faces and screen shares, still small on disk
+    /// (roughly 0.3–0.7 GB an hour at 1080p).
+    static let framesPerSecond: Int32 = 10
     static let maxWidth = 1920
 
     private static let log = Logger(subsystem: "com.lt3.parrotscreen", category: "screen")
@@ -283,7 +284,7 @@ final class ScreenRecorder: NSObject, SCStreamOutput, SCStreamDelegate {
         return (even(w), even(h))
     }
 
-    /// ~1 Mbit/s at 1080p and 5 fps: text on shared slides stays sharp.
+    /// ~1 Mbit/s at 1080p and 10 fps (HEVC): text on shared slides stays sharp.
     static func bitRate(width: Int, height: Int) -> Int {
         max(300_000, Int(Double(width * height) * 0.5))
     }

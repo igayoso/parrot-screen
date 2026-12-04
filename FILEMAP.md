@@ -148,7 +148,7 @@ tree. Line counts are rough — they flag which files are worth reading whole.
 | `Views/MenuBarView.swift` | 223 | Menu bar extra: words-heard line, Turn Assistant On/Off mid-call, next call (Join & Record), profile picker, last call (open/copy report), Ask, X follow/say hi; `MenuBarLabel` draws the parrot + call time + muted mic as one template image |
 | `Views/Theme.swift` | 160 | Single source of colors, fonts, metrics |
 | `Views/NudgePill.swift` | 156 | The floating nudge pill (non-activating panel, hidden from screen capture) and the Copilot panel's nudge banner |
-| `Views/ScreenVideoPanel.swift` | 105 | Parrot Screen: the meeting page's screen video, no controls of its own, follows the audio bar (seek when paused, drift-corrected when playing) |
+| `Views/ScreenVideoPanel.swift` | 190 | Parrot Screen: the meeting page's screen video at its own shape, no controls of its own; `VideoDriver` follows the audio bar (one seek at a time, play once it lands, correct drift over 1 s) |
 | `Views/ToneTimelineCard.swift` | 213 | Report card "How the call went": talk bars, mood line, numbered moments (first 5, then Show all) with Play that turns into Stop |
 | `Views/AutomationSettingsViews.swift` | 250 | Login item row, Call Detection + Calendar cards, detected-call banner |
 | `Views/AskPageView.swift` | ~330 | Ask Parrot page: saved-chat list, conversation, AI menu, Stop |
