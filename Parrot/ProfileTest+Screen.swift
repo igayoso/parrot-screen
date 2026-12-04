@@ -25,6 +25,14 @@ extension ProfileTest {
         check("screen: ~1 Mbit/s at 1080p", R.bitRate(width: 1920, height: 1080) == 1_036_800)
         check("screen: bit rate has a floor", R.bitRate(width: 2, height: 2) == 300_000)
 
+        check("screen: Meet's window beats a bigger Chrome window",
+              R.bestWindow([("Inbox - Gmail", 2_000_000), ("Meet - abc-defg-hij", 800_000)]) == 1)
+        check("screen: Zoom Meeting is a call window", R.bestWindow([("Notes", 900_000), ("Zoom Meeting", 500_000)]) == 1)
+        check("screen: 'meet' inside a word isn't a call", R.bestWindow([("Meetup events", 2_000_000), ("Docs", 2_100_000)]) == 1)
+        check("screen: no call title, the biggest window", R.bestWindow([("A", 100), ("B", 300), ("C", 200)]) == 1)
+        check("screen: no windows, nothing", R.bestWindow([]) == nil)
+        check("screen: camera is the default trigger",
+              R.When(rawValue: "") == nil && R.When.camera.rawValue == "camera")
         check("screen: scope defaults to the call app",
               R.Scope(rawValue: "") == nil && R.Scope.callApp.rawValue == "callApp")
     }

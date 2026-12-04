@@ -36,7 +36,8 @@ struct ScreenVideoPanel: View {
                     .background(Theme.Colors.chip)
                     .clipShape(RoundedRectangle(cornerRadius: Theme.Metrics.radius))
                     .overlay(alignment: .center) {
-                        if time < offset {
+                        // Only for a video that started mid-call (camera on later).
+                        if offset >= 1, time < offset {
                             Text("Screen recording starts at \(Int(offset)) s")
                                 .font(.appCaption)
                                 .foregroundStyle(Theme.Colors.ink3)
@@ -91,6 +92,8 @@ private struct PlayerSurface: NSViewRepresentable {
         let view = AVPlayerView()
         view.controlsStyle = .none
         view.videoGravity = .resizeAspect
+        // No Live Text / subject-lifting button over the call.
+        view.allowsVideoFrameAnalysis = false
         view.player = player
         return view
     }

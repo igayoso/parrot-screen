@@ -20,6 +20,15 @@ final class ScreenRecorder: NSObject, SCStreamOutput, SCStreamDelegate {
 
     static let enabledKey = "screenRecordingEnabled"
     static let scopeKey = "screenRecordingScope"
+    static let whenKey = "screenRecordingWhen"
+    static let cameraPollSeconds: Double = 3
+
+    enum When: String, CaseIterable {
+        /// Default: only once a camera is on (a video call), so audio-only
+        /// calls (WhatsApp, phone) get no video.
+        case camera
+        case always
+    }
 
     enum Scope: String, CaseIterable {
         /// Only the windows of the app holding the mic; the whole screen when
@@ -83,18 +92,36 @@ final class ScreenRecorder: NSObject, SCStreamOutput, SCStreamDelegate {
         let display = Self.display(for: callAppsFound, in: content) ?? content.displays.first
         guard let display else { throw ScreenRecorderError.noDisplay }
 
+        // Best: the call window alone, cropped to its size, even when other
+        // windows cover it. Then the call app's windows on the full screen,
+        // then the whole screen.
+        let pids = Set(callAppsFound.map(\.processID))
+        let candidates = content.windows.filter {
+            $0.isOnScreen && $0.windowLayer == 0
+                && $0.frame.width >= Self.minWindowSide && $0.frame.height >= Self.minWindowSide
+                && ($0.owningApplication.map { pids.contains($0.processID) } ?? false)
+        }
+        let best = Self.bestWindow(candidates.map { (title: $0.title ?? "", area: $0.frame.width * $0.frame.height) })
+            .map { candidates[$0] }
+
         let filter: SCContentFilter
-        if !callAppsFound.isEmpty {
+        let captureSize: CGSize
+        if let window = best {
+            filter = SCContentFilter(desktopIndependentWindow: window)
+            captureSize = window.frame.size
+            capturedDescription = "window \"\(window.title ?? "")\" of \(window.owningApplication?.applicationName ?? "?")"
+        } else if !callAppsFound.isEmpty {
             filter = SCContentFilter(display: display, including: callAppsFound, exceptingWindows: [])
+            captureSize = CGSize(width: display.width, height: display.height)
             capturedDescription = callAppsFound.map(\.applicationName).joined(separator: ", ")
         } else {
             let own = content.applications.filter { $0.bundleIdentifier == Bundle.main.bundleIdentifier }
             filter = SCContentFilter(display: display, excludingApplications: own, exceptingWindows: [])
+            captureSize = CGSize(width: display.width, height: display.height)
             capturedDescription = "whole screen"
         }
 
-        let size = Self.pixelSize(points: CGSize(width: display.width, height: display.height),
-                                  scale: Self.backingScale(of: display.displayID))
+        let size = Self.pixelSize(points: captureSize, scale: Self.backingScale(of: display.displayID))
         let config = SCStreamConfiguration()
         config.width = size.width
         config.height = size.height
@@ -146,10 +173,14 @@ final class ScreenRecorder: NSObject, SCStreamOutput, SCStreamDelegate {
     // MARK: - Stop
 
     /// Finishes the file. Returns its URL, or nil when no frame was written.
+    /// A recording is under way. Cleared the moment stop() begins, so two
+    /// callers can't both finish the same file.
+    var isRunning: Bool { stream != nil }
+
     func stop() async -> URL? {
         if let stream {
-            try? await stream.stopCapture()
             self.stream = nil
+            try? await stream.stopCapture()
         }
         let url = outputURL
         outputURL = nil
@@ -205,6 +236,28 @@ final class ScreenRecorder: NSObject, SCStreamOutput, SCStreamDelegate {
     }
 
     // MARK: - Pure helpers (checked by --profile-test)
+
+    /// Smaller windows are toolbars, pickers and popovers, not the call.
+    static let minWindowSide: CGFloat = 240
+
+    /// Words in a call window's title ("Meet - abc-defg-hij", "Zoom Meeting").
+    static let callTitleWords = ["meet", "zoom", "teams", "webex", "facetime", "huddle", "whereby", "jitsi", "call", "meeting"]
+
+    /// Which window is the call: a title with a call word wins (so Meet's
+    /// window beats your other Chrome windows), then the biggest.
+    static func bestWindow(_ windows: [(title: String, area: CGFloat)]) -> Int? {
+        func titled(_ title: String) -> Bool {
+            let t = title.lowercased()
+            return callTitleWords.contains { word in
+                t.range(of: "\\b\(word)\\b", options: .regularExpression) != nil
+            }
+        }
+        return windows.indices.max { a, b in
+            let ta = titled(windows[a].title), tb = titled(windows[b].title)
+            if ta != tb { return !ta }
+            return windows[a].area < windows[b].area
+        }
+    }
 
     /// Whether a mic-holding process belongs to an app: the same id, or a
     /// helper of it ("com.google.Chrome.helper" → "com.google.Chrome").

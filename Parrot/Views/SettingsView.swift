@@ -78,6 +78,7 @@ struct SettingsView: View {
     @AppStorage("echoCancellationEnabled") private var echoCancellation = true
     @AppStorage(ScreenRecorder.enabledKey) private var screenRecording = false
     @AppStorage(ScreenRecorder.scopeKey) private var screenScope = ScreenRecorder.Scope.callApp.rawValue
+    @AppStorage(ScreenRecorder.whenKey) private var screenWhen = ScreenRecorder.When.camera.rawValue
     @State private var screenPermission = ScreenRecorder.hasPermission
     @AppStorage(TranscriptionBackend.defaultsKey) private var transcriptionBackend = TranscriptionBackend.local.rawValue
     @AppStorage("polishAfterCall") private var polishAfterCall = false
@@ -308,8 +309,17 @@ struct SettingsView: View {
                 )
                 if screenRecording {
                     SettingsRow {
-                        Picker("Record", selection: $screenScope) {
-                            Text("Only the call app's windows (Zoom, Teams, the browser with Meet)")
+                        Picker("When", selection: $screenWhen) {
+                            Text("Only when my camera is on (skips audio calls like WhatsApp)")
+                                .tag(ScreenRecorder.When.camera.rawValue)
+                            Text("Every call")
+                                .tag(ScreenRecorder.When.always.rawValue)
+                        }
+                        .pickerStyle(.radioGroup)
+                    }
+                    SettingsRow {
+                        Picker("What", selection: $screenScope) {
+                            Text("Only the call window (Zoom, Teams, Meet)")
                                 .tag(ScreenRecorder.Scope.callApp.rawValue)
                             Text("The whole screen")
                                 .tag(ScreenRecorder.Scope.display.rawValue)

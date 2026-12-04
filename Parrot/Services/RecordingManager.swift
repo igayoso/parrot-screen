@@ -16,6 +16,8 @@ final class RecordingManager {
     /// Live-labels sweep (experimental, "liveSpeakerLabels" default): the
     /// repeating task and the previous run's label→embedding identities.
     private var liveSweepTask: Task<Void, Never>?
+    /// Parrot Screen: waits for a camera to turn on before recording the screen.
+    @ObservationIgnored private var screenWatch: Task<Void, Never>?
     private var liveAnchors: [String: [Float]] = [:]
     /// Live voiceprint matches (label → remembered name), display-only —
     /// bubbles show "Gürkan?" while the stored label stays Speaker N until
@@ -423,20 +425,8 @@ final class RecordingManager {
         meeting.systemAudioPath = audioCaptureManager.systemAudioURL?.path ?? ""
         meeting.micAudioPath = audioCaptureManager.micAudioURL?.path
 
-        // Parrot Screen: the screen alongside the audio, when turned on. A
-        // failure (no permission) leaves an audio-only recording, as before.
-        if UserDefaults.standard.bool(forKey: ScreenRecorder.enabledKey) {
-            let scope = ScreenRecorder.Scope(rawValue: UserDefaults.standard.string(forKey: ScreenRecorder.scopeKey) ?? "") ?? .callApp
-            let callApps = CallDetector.relevantApps(MicActivity.snapshot(isRecording: true) ?? [], ignored: [])
-            let timestamp = ISO8601DateFormatter().string(from: .now).replacingOccurrences(of: ":", with: "-")
-            do {
-                try await screenRecorder.start(origin: audioCaptureManager.captureOrigin, callApps: callApps, scope: scope,
-                                               in: AudioCaptureManager.storageDirectory(), timestamp: timestamp)
-                meeting.screenVideoPath = screenRecorder.outputURL?.path
-            } catch {
-                NSLog("Parrot Screen: screen recording unavailable, audio only — \(error.localizedDescription)")
-            }
-        }
+        // Parrot Screen: the screen alongside the audio, when turned on.
+        await beginScreenRecording(for: meeting)
 
         // Wire audio to transcription, tagged by stream (mic = Me, system = Them)
         audioCaptureManager.onAudioBuffer = { [weak self] buffer, source in
@@ -547,10 +537,62 @@ final class RecordingManager {
         try modelContext.save()
     }
 
+    // MARK: - Screen recording (Parrot Screen)
+
+    /// Starts the screen recording now, or (the default, "only when my camera
+    /// is on") as soon as a camera turns on: an audio-only call such as
+    /// WhatsApp never gets a video. A failure (no permission) leaves an
+    /// audio-only recording, as before.
+    private func beginScreenRecording(for meeting: Meeting) async {
+        screenWatch?.cancel()
+        screenWatch = nil
+        guard UserDefaults.standard.bool(forKey: ScreenRecorder.enabledKey) else { return }
+        let when = ScreenRecorder.When(rawValue: UserDefaults.standard.string(forKey: ScreenRecorder.whenKey) ?? "") ?? .camera
+        if when == .always || CameraActivity.anyCameraInUse() {
+            await startScreenRecording(for: meeting)
+            return
+        }
+        NSLog("Parrot Screen: camera off (\(CameraActivity.cameraCount()) camera(s) seen), screen recording waits for it")
+        screenWatch = Task { @MainActor [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(ScreenRecorder.cameraPollSeconds))
+                guard let self, !Task.isCancelled, self.isRecording, !self.isStopping,
+                      self.currentMeeting?.id == meeting.id else { return }
+                if CameraActivity.anyCameraInUse() {
+                    NSLog("Parrot Screen: camera on, starting the screen recording")
+                    await self.startScreenRecording(for: meeting)
+                    return
+                }
+            }
+        }
+    }
+
+    private func startScreenRecording(for meeting: Meeting) async {
+        let scope = ScreenRecorder.Scope(rawValue: UserDefaults.standard.string(forKey: ScreenRecorder.scopeKey) ?? "") ?? .callApp
+        let callApps = CallDetector.relevantApps(MicActivity.snapshot(isRecording: true) ?? [], ignored: [])
+        let timestamp = ISO8601DateFormatter().string(from: .now).replacingOccurrences(of: ":", with: "-")
+        do {
+            try await screenRecorder.start(origin: audioCaptureManager.captureOrigin, callApps: callApps, scope: scope,
+                                           in: AudioCaptureManager.storageDirectory(), timestamp: timestamp)
+            meeting.screenVideoPath = screenRecorder.outputURL?.path
+            NSLog("Parrot Screen: recording \(screenRecorder.capturedDescription)")
+        } catch {
+            NSLog("Parrot Screen: screen recording unavailable, audio only — \(error.localizedDescription)")
+        }
+        // The call ended while the recorder was starting: finish it here.
+        if !isRecording || isStopping, screenRecorder.isRunning {
+            let url = await screenRecorder.stop()
+            meeting.screenVideoPath = url?.path
+            meeting.screenVideoOffset = url == nil ? nil : screenRecorder.startOffset
+        }
+    }
+
     func stopRecording() async {
         guard isRecording, !isStopping else { return }
         isStopping = true
         defer { isStopping = false }
+        screenWatch?.cancel()
+        screenWatch = nil
 
         timer?.invalidate()
         timer = nil
@@ -568,7 +610,7 @@ final class RecordingManager {
         // diarization task can read them.
         callAnalysisEngine.stop()
         await audioCaptureManager.stopCapture()
-        if let meeting = currentMeeting, meeting.screenVideoPath != nil {
+        if let meeting = currentMeeting, screenRecorder.isRunning {
             let url = await screenRecorder.stop()
             meeting.screenVideoPath = url?.path
             meeting.screenVideoOffset = url == nil ? nil : screenRecorder.startOffset
